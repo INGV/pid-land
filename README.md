@@ -15,6 +15,27 @@
   <img src="images/PIDLAND-welcome.png" >
  </p>
 
+> ⚠️ REQUIRES PID-LAND PALETTE
+>
+> The Representation Engine (RE) is not a standalone implementation.
+> The complete PID-LAND architecture requires both the Representation Engine
+> nd the corresponding domain-specific Palette.
+> 
+> In the current development setup, the RE works together with the
+> [PID-LAND Palette for Seismology](https://github.com/INGV/pid-land-palette), which provides the domain-specific
+> representations, Hues, and Modules used by the engine.
+> 
+> Therefore, to reproduce or operate the complete system, both repositories
+> must be used:
+> 
+> * PID-LAND — Representation Engine (pid-land-re)
+> * PID-LAND Palette — Seismology
+> 
+> The separation between the generic Representation Engine and the
+> domain-specific Palette is intentional and is a central part of the
+> ongoing architectural work.
+> 
+
 > PID-LAND represents the visible layer of a FAIR Digital Object-Oriented Data Center (FDO-ODC):
 >
 > an ecosystem where Persistent Identifiers resolve FAIR Digital Objects into machine-actionable information services rather than simply locating digital resources.
