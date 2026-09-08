@@ -4,6 +4,16 @@
   <img src="images/PIDLAND-welcome.png" >
  </p>
 
+> 🚧 ARCHITECTURAL EVOLUTION — WORK IN PROGRESS
+>
+> PID-LAND is currently undergoing an architectural restructuring to make more explicit the separation of responsibilities between the core representation engine and the domain-specific layer.
+>
+> The current implementation in main remains the production reference. This work does not change the external behavior or the underlying PID-LAND concepts; it is aimed at making the existing architectural responsibilities clearer, more modular, and easier to evolve.
+>
+> For those interested in following the work in progress,  
+> the ongoing development is available in the **pid-land-re** branch.
+
+---
 > PID-LAND represents the visible layer of a FAIR Digital Object-Oriented Data Center (FDO-ODC):
 >
 > an ecosystem where Persistent Identifiers resolve FAIR Digital Objects into machine-actionable information services rather than simply locating digital resources.
