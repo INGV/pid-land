@@ -12,7 +12,8 @@
     but WITHOUT ANY WARRANTY.
 
 # Copyright:
-    2023 Massimo Fares, INGV - Italy <massimo.fares@ingv.it>; EIDA Italia Team, INGV - Italy  <adaisacd.ont@ingv.it>
+    2023 Massimo Fares, INGV - Italy <massimo.fares@ingv.it>;
+    EIDA Italia Team, INGV - Italy  <adaisacd.ont@ingv.it>
 
 # License:
     GPLv3
@@ -38,9 +39,9 @@ from rdflib import Graph
 from pathlib import Path
 from logging.handlers import TimedRotatingFileHandler
 from datetime import datetime
-from modules.provenance import Provenance
-from modules.metadata import Metadata
-from modules.cutter import Cutter
+from palette.modules.provenance import Provenance
+from palette.modules.metadata import Metadata
+from palette.modules.cutter import Cutter
 from obspy import read, UTCDateTime
 
 from core.prism import Prism
@@ -49,7 +50,7 @@ from core.prism import Prism
 # ---------------------------
 # Config Loader
 # ---------------------------
-def load_config(path="pidland-config.yaml"):
+def load_config(path="palette/config/pidland-config.yaml"):
     if not os.path.isfile(path):
         raise FileNotFoundError(f"Config file not found: {path}")
     with open(path, "r") as f:
@@ -82,11 +83,11 @@ class ResolvePIDHandler(tornado.web.RequestHandler):
     def initialize(self, config, log, prov: Provenance, meta: Metadata):
         self.config = config
         self.log = log
-        self.prism = Prism(log)
-
         self.prov = prov
         self.meta = meta
         self.cutter = Cutter(config, log)
+
+        self.prism = Prism(self.config, self.log, self.meta, self.prov)
 
         # ---------------------------
         # Validation Schemas (external files)
@@ -99,46 +100,57 @@ class ResolvePIDHandler(tornado.web.RequestHandler):
         self.WF_MANIFEST_SHACL = self.config.get("WF_MANIFEST_SHACL", "schema/shacl/wf-manifest-output.shacl.ttl")
 
 
+
     async def get(self, prefix, handle_dirty):
         """
-        URI: /resolver/<prefix>/<pid>?urlappend=metadata|provenance|document|latest|version=<n>|wf-search|wf-select
+        URI:
+        /resolver/<prefix>/<pid>?urlappend=metadata|provenance|document|latest|version=<n>
         """
-        # Handler initialize
 
         pid = handle_dirty.split('?')[0]
         handle = f"{prefix}/{pid}"
-        # request_type = self.get_query_argument("q", default="latest")
-        request_type = self.get_query_argument("q", None)
 
-        # print(f" handle_dirty  {handle_dirty}")
+        request_type = self.get_query_argument("q", None)
+        original_query = self.request.uri
 
         if not request_type:
             urlappend = self.get_query_argument("urlappend", None)
+
             if urlappend and urlappend.startswith("?q="):
                 request_type = urlappend[3:]
 
         if not request_type:
             request_type = "latest"
 
-
-        self.log.info(f"Resolving PID: {handle} (request: {request_type})")
-
         self.log.info(
-            f"Request received | prefix={prefix} pid={pid} urlappend={request_type} "
-            f"query={self.request.query}"
+            f"Resolving PID: {handle} (request: {request_type})"
         )
 
-        #
-        # PRISM
-        #
+        self.log.info(
+            f"Request received | prefix={prefix} pid={pid} "
+            f"urlappend={request_type} query={self.request.query}"
+        )
+
         try:
-            self.log.info(f"Invoke Prism Representation for PID: {handle} (with this request: {request_type})")
-            await self.prism.execute(
+            self.log.info(
+                f"Invoke Prism Representation for PID: {handle} "
+                f"(with this request: {request_type})"
+            )
+
+            result = await self.prism.execute(
                 handler=self,
                 pid=pid,
                 handle=handle,
-                request_type=request_type
+                request_type=request_type,
+                original_query=original_query
             )
+
+            #
+            # A non-None result means the new result contract is used.
+            # Legacy paths continue to write their own HTTP response.
+            #
+            if result is not None:
+                await self._write_hue_result(result)
 
         except Exception as e:
             self.log.error(
@@ -147,10 +159,126 @@ class ResolvePIDHandler(tornado.web.RequestHandler):
             )
 
             self.set_status(500)
-            self.write({"error": "Internal server error"})
+            self.set_header(
+                "Content-Type",
+                "application/json; charset=UTF-8"
+            )
+            self.write({
+                "status": "error",
+                "error": {
+                    "code": "INTERNAL_SERVER_ERROR",
+                    "message": "Internal server error"
+                }
+            })
 
 
+    async def _write_hue_result(self, result):
 
+        status = result.get("status")
+
+        if status == "ok" and result.get("kind") == "binary":
+
+            content = result["content"]
+
+            self.set_status(200)
+            self.set_header(
+                "Content-Type",
+                "application/octet-stream"
+            )
+            self.set_header(
+                "Content-Disposition",
+                f'attachment; filename="{content["filename"]}"'
+            )
+
+            #
+            # Full miniSEED file
+            #
+            if content["type"] == "file":
+
+                with open(content["path"], "rb") as f:
+                    while chunk := f.read(4096):
+                        self.write(chunk)
+                        await self.flush()
+
+            #
+            # Sliced miniSEED stream
+            #
+            elif content["type"] == "stream":
+
+                buf = io.BytesIO()
+                content["stream"].write(buf, format="MSEED")
+                buf.seek(0)
+
+                while chunk := buf.read(4096):
+                    self.write(chunk)
+                    await self.flush()
+
+            else:
+                raise ValueError(
+                    f"Unsupported binary content type: {content['type']}"
+                )
+
+            return
+
+        #
+        # Successful representation
+        #
+        if status == "ok":
+
+            content = result.get("content")
+
+            if content is None:
+                self.set_status(500)
+                self.set_header(
+                    "Content-Type",
+                    "application/json; charset=UTF-8"
+                )
+                self.write({
+                    "status": "error",
+                    "error": {
+                        "code": "EMPTY_CONTENT",
+                        "message": "Successful result has no content"
+                    }
+                })
+                return
+
+            self.set_status(200)
+            self.set_header(
+                "Content-Type",
+                result.get("content_type", "application/ld+json") + "; charset=UTF-8"
+            )
+            self.write(content)
+            return
+
+        #
+        # Application errors -> HTTP status
+        #
+        http_status = {
+            "invalid": 400,
+            "not_found": 404,
+            "error": 500,
+        }.get(status, 500)
+
+        self.set_status(http_status)
+        self.set_header(
+            "Content-Type",
+            "application/json; charset=UTF-8"
+        )
+
+        error = result.get("error")
+
+        if not error:
+            error = {
+                "code": "INVALID_RESULT",
+                "message": "The representation returned an invalid result"
+            }
+
+        self.write({
+            "status": status if status in {
+                "invalid", "not_found", "error"
+            } else "error",
+            "error": error
+        })
 
 # ---------------------------
 # OAI-PMH Harvester Handler

@@ -1,6 +1,31 @@
+#!/usr/bin/python3
+"""
+============
+# LEGAL-INFO
+============
+# Disclaimer:
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    any later version.
+    This script is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY.
 
+# Copyright:
+    2023 Massimo Fares, INGV - Italy <massimo.fares@ingv.it>;
+    EIDA Italia Team, INGV - Italy  <adaisacd.ont@ingv.it>
 
+# License:
+    GPLv3
 
+# Platform:
+    Linux
+
+# Author:
+    Massimo Fares, INGV - Italy <massimo.fares@ingv.it>
+"""
+
+from datetime import datetime
 
 class Utils:
 
@@ -13,7 +38,7 @@ class Utils:
     # ---------------------------
     # Time Handler
     # ---------------------------
-    def _normalize_time(self, t, is_end=False):
+    def normalize_time(self, t, is_end=False):
         """
         Accept:
         - YYYY-MM-DD

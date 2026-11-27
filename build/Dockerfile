@@ -1,3 +1,5 @@
+
+#
 #============
 # LEGAL-INFO
 #============
@@ -9,57 +11,88 @@
 #    This script is distributed in the hope that it will be useful,
 #    but WITHOUT ANY WARRANTY.
 #
-# Copyright: 2025 Massimo Fares, INGV - Italy <massimo.fares@ingv.it>; EIDA Italia Team, INGV - Italy  <adaisacd.ont@ingv.it>
-# License: GPLv3
-# Platform: Linux
-# Author: Massimo Fares, INGV - Italy <massimo.fares@ingv.it>
+# Copyright:
+#    2023 Massimo Fares, INGV - Italy <massimo.fares@ingv.it>;
+#    EIDA Italia Team, INGV - Italy  <adaisacd.ont@ingv.it>
+#
+# License:
+#    GPLv3
+#
+# Platform:
+#    Linux
+#
+# Author:
+#    Massimo Fares, INGV - Italy <massimo.fares@ingv.it>
+#
 
-# Dockerized BASE for tornado PID-LAND - INGV PID Landing service
-# Based on ubuntu:20.04
-#
-# Description:
-# BASE Modules: MONGO, TORNADO in python 3
-#
-# imageName:'base-landing:1.3'
-#
-# build:
-# build command: sudo docker build -t "base-landing:1.3" .
-#
-# Use: docker run: use a docker compose file
+# docker build -t base-landing:1.4 .
 
-FROM ubuntu:20.04
+# Dockerized base for PID-LAND
+# Ubuntu 24.04 LTS / Python 3
+
+FROM ubuntu:24.04
+
 LABEL maintainer="massimo.fares@ingv.it"
 
 ARG PUID=1000
 ARG PGID=1000
 ARG USER=sysop
 
+# System dependencies and development tools
+RUN apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        python3 \
+        python3-pip \
+        python3-dev \
+        python3-venv \
+        ca-certificates \
+        libxml2-dev \
+        libxslt1-dev \
+        libz-dev \
+        libssl-dev \
+        pkg-config \
+        git \
+        vim \
+        wget \
+        rsync \
+        net-tools \
+        iputils-ping \
+        sudo \
+        nano \
+        procps \
+        less \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
 # Non-root user
-RUN groupadd -g ${PGID} ${USER} && \
-    useradd -u ${PUID} -g ${USER} -m -s /bin/bash ${USER}
+RUN usermod -l ${USER} ubuntu && \
+    groupmod -n ${USER} ubuntu && \
+    usermod -d /home/${USER} -m ${USER}
+# RUN getent group ${PGID} || groupadd -g ${PGID} ${USER}
+# RUN id -u ${USER} >/dev/null 2>&1 || useradd -u ${PUID} -g ${PGID} -m -s /bin/bash ${USER}
 
-# Dependencies
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
-    python3 python3-pip python3-dev python3-setuptools \
-    python3-psutil python3-requests python3-jsonschema \
-    libfuse2 libcurl4-gnutls-dev libssl-dev pkg-config \
-    git vim wget rsync net-tools iputils-ping sudo nano \
-    procps less libxml2-dev libxslt1-dev libz-dev libfreetype6-dev \
-    python3-numpy python3-scipy python3-matplotlib \
- && apt-get clean && rm -rf /var/lib/apt/lists/*
+# Python dependencies installed in the container system environment
+COPY requirements.txt /tmp/requirements.txt
 
-# Python packages
-RUN pip3 install --no-cache-dir pymongo pyyaml tornado pyshacl rdflib jsonschema
-RUN pip3 install --upgrade jsonschema
+RUN python3 -m pip install \
+        --break-system-packages \
+        --no-cache-dir \
+        -r /tmp/requirements.txt && \
+    python3 -m pip check && \
+    rm /tmp/requirements.txt
 
-# Directories
+# Application and archive directories
 RUN mkdir -p /usr/src/code /var/lib/archive && \
     chown -R ${USER}:${USER} /usr/src/code /var/lib/archive
 
+# Application paths
+ENV PYTHONPATH="/usr/src/code:/usr/src/code/palette"
+
 WORKDIR /usr/src/code
+
 EXPOSE 8888
 
 USER ${USER}
 
-# Tornado entrypoint
-#CMD ["python3", "pid_land.py"]
+# Application startup remains controlled by Docker Compose
+# CMD ["python3", "pid_land.py"]

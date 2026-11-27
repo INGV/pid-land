@@ -1,40 +1,8 @@
-# PID-LAND — Representation Engine (RE)
+# PID-LAND — Information Representation Engine
 
-> 🚧 **WORK IN PROGRESS — NOT PRODUCTION**
->
-> This branch contains the ongoing architectural refactoring of PID-LAND
-> towards an **Information Representation Engine** architecture.
->
-> The current production implementation remains in the `main` branch.
->
-> The public interfaces and the underlying PID-LAND concepts remain unchanged.
-> The ongoing work focuses on making explicit the separation between the
-> Representation Engine and the domain-specific Palette.
-
- <p align="center">
-  <img src="images/PIDLAND-welcome.png" >
- </p>
-
-> ⚠️ REQUIRES PID-LAND PALETTE
->
-> The Representation Engine (RE) is not a standalone implementation.
-> The complete PID-LAND architecture requires both the Representation Engine
-> nd the corresponding domain-specific Palette.
-> 
-> In the current development setup, the RE works together with the
-> [PID-LAND Palette for Seismology](https://github.com/INGV/pid-land-palette), which provides the domain-specific
-> representations, Hues, and Modules used by the engine.
-> 
-> Therefore, to reproduce or operate the complete system, both repositories
-> must be used:
-> 
-> * PID-LAND — Representation Engine (pid-land-re)
-> * PID-LAND Palette — Seismology
-> 
-> The separation between the generic Representation Engine and the
-> domain-specific Palette is intentional and is a central part of the
-> ongoing architectural work.
-> 
+<p align="center">
+  <img src="images/PIDLAND-welcome.png">
+</p>
 
 > PID-LAND represents the visible layer of a FAIR Digital Object-Oriented Data Center (FDO-ODC):
 >
@@ -44,8 +12,7 @@
 
 PID-LAND is an **Information Representation Engine** that transforms Persistent Identifier resolution into the materialization of **context-aware representations** of FAIR Digital Objects.
 
-Rather than simply locating digital resources, PID-LAND provides machine-actionable access to multiple coherent representations
-— including metadata, provenance, waveform data, documentation, citable references, and future domain-specific representations — while preserving the identity of the underlying FAIR Digital Object.
+Rather than simply locating digital resources, PID-LAND provides machine-actionable access to multiple coherent representations — including metadata, provenance, waveform data, documentation, citable references, and domain-specific dataset views — while preserving the identity of the underlying FAIR Digital Object.
 
 Each representation exposes a different view of the same FAIR Digital Object.
 
@@ -53,19 +20,36 @@ The information remains persistent.
 
 Representations are materialized on demand.
 
-> **Note**
->
-> The repository is currently undergoing an internal architectural refactoring that introduces the concepts described in this document (PRISM, Palette, Hues and Modules).
->
-> The public interfaces and the underlying concepts remain unchanged; the ongoing work focuses on improving the internal organization of the implementation.
-> 
+---
+
+## Architecture and Developer Guide
+
+PID-LAND is built upon **PRISM**, an Information Representation Engine
+designed to separate representation execution from domain-specific knowledge.
+
+PRISM defines the architectural model behind PID-LAND and provides
+the development principles for implementing and extending its representations.
+
+**Explore the architecture, design principles and developer guidelines:**
+
+<p align="center">
+  <a href="PRISM.md">
+    <img src="images/PRISM.png" width="420">
+  </a>
+  <br>
+  <b><a href="PRISM.md">PRISM — The FDO Representation Engine</a></b>
+  <br>
+  Architecture · Design Principles · Developer Guide
+</p>
+
+
 ---
 
 # From Resolution to Representation
 
 Traditional PID resolution follows a resource-centric model.
 
-```
+```text
 PID
  │
  ▼
@@ -77,7 +61,7 @@ Resource
 
 PID-LAND adopts a representation-centric approach.
 
-```
+```text
 PID
  │
  ▼
@@ -91,7 +75,7 @@ PRISM Representation Engine
  ├── Waveforms
  ├── Citations
  ├── Documentation
- └── Future Representations
+ └── Domain-specific Representations
 ```
 
 A single PID.
@@ -101,11 +85,12 @@ Multiple coherent representations.
 One FAIR Digital Object.
 
 ---
-# The Representation Engine Approach (_PRISM concept_)
+
+# The Representation Engine Approach — PRISM
 
 PRISM builds upon the FAIR Digital Object model to explain how a FAIR Digital Object may expose multiple independent representations.
 
-It explains, moreover,  how the information associated with a FAIR Digital Object remains stable while its representations evolve independently.
+It describes how the information associated with a FAIR Digital Object remains stable while its representations evolve independently.
 
 Within PID-LAND:
 
@@ -120,67 +105,69 @@ Representations may differ in:
 - level of abstraction;
 - delivery protocol.
 
-The identity of the FAIR Digital Object never changes.
+The identity of the FAIR Digital Object does not change.
 
 Only its representations evolve.
 
+<p align="center">
+  <img src="images/readme_prism.png" width="600">
+</p>
 
->  <p align="center">
->  <img src="images/readme_prism.png" width="600" >
->  </p>
->
-> <p align="center">
->  <b>A PID identifies a FAIR Digital Object.</b>
-> </p>
-> <p align="center">
-> <b>PRISM materializes context-aware representations of FDO.</b>
-> </p>
+<p align="center">
+  <b>A PID identifies a FAIR Digital Object.</b>
+</p>
+
+<p align="center">
+  <b>PRISM materializes context-aware representations of that object.</b>
+</p>
+
 ---
-
 
 ## Resolver Architecture
 
 ### Single Resolver Endpoint
+
 PID-LAND exposes a single, stable **public resolver endpoint**:
 
-
-```
+```text
 https://hdl.handle.net/<prefix>/<pid>
 ```
 
-
 The PID (`<prefix>/<pid>`) always identifies the same FAIR Digital Object.
 
-It never encodes:
+It does not encode:
 
-- file paths
-- storage locations
-- backend services
-- access protocols
-- representation formats
+- file paths;
+- storage locations;
+- backend services;
+- access protocols;
+- representation formats.
 
+### Public and Project Endpoints
 
+While `hdl.handle.net` (or another global resolver) provides a universal public entry point, the actual data and services are hosted on the project infrastructure through a project-specific resolver endpoint (e.g. `https://my-resolver.net`).
 
-### Public vs. Project Endpoint
+When a user resolves a PID through the global resolver, the Handle System redirects the request to the project-specific endpoint:
 
-
-While `hdl.handle.net` (or other global resolver) provides a **universal, public entry point**, all actual data and services are hosted on the project (local) infrastructure with specific endpoint (e.g., `https://my-resolver.net`).
-
-
-When a user resolves the PID via `hdl.handle.net` (or other global resolver), the resolver performs a **redirect to the project-specific endpoint**:
-
-
+```text
+User
+  |
+  v
+https://hdl.handle.net/<prefix>/<pid>
+  |
+  | redirect
+  v
+PID-LAND — project resolver
+  |
+  v
+https://my-resolver.net/<prefix>/<pid>
 ```
-User -> https://hdl.handle.net/<prefix>/<pid> -> redirect to -> PID-LAND (local resolver) ->  https://my-resolver.net/<prefix>/<pid>
-```
 
+This approach ensures that:
 
-This approach ensures:
-
-
-- The PID remains **persistent and stable**.
-- The underlying storage, service, or protocol can change without breaking the PID.
-- Users always access the **FAIR digital object** without needing to know internal infrastructure details.
+- the PID remains persistent and stable;
+- underlying storage, services, and protocols can change without breaking the PID;
+- users access the FAIR Digital Object without needing to know internal infrastructure details.
 
 ---
 
@@ -188,20 +175,20 @@ This approach ensures:
 
 Traditional data services often adopt a **system-centric** approach, where identifiers are tightly coupled to specific services, storage locations, or representations. This typically leads to:
 
-* Different URLs for data, metadata, and provenance
-* Fragmentation of identifiers
-* Reduced long-term persistence and interoperability
+- different URLs for data, metadata, and provenance;
+- fragmentation of identifiers;
+- reduced long-term persistence and interoperability.
 
-PID-LAND deliberately follows an **information-centric approach**, 
-where the PID is the stable reference and systems and services are interchangeable. 
-Representations can evolve without breaking identifiers and independent of:
+PID-LAND deliberately follows an **information-centric approach**, where the PID is the stable reference and systems and services are interchangeable.
 
-* Storage backends
-* File paths
-* Software components
-* Representation formats
+Representations can evolve independently of:
 
-This design aligns with established PID infrastructures (Handle, DOI) and extends them toward **FAIR Digital Objects**.
+- storage backends;
+- file paths;
+- software components;
+- representation formats.
+
+This design aligns with established PID infrastructures, such as Handle and DOI, and extends their use towards FAIR Digital Objects and information services.
 
 ---
 
@@ -209,229 +196,288 @@ This design aligns with established PID infrastructures (Handle, DOI) and extend
 
 PID-LAND implements a clear **resolver contract**: different representations are obtained by specifying the requested view through the `urlappend` parameter.
 
-| Resolution request                     | Resulting representation                      |
-|----------------------------------------|-----------------------------------------------|
-| `<prefix>/<pid>`                       | Default view (latest dataset state) (MSEED)   |
-| `<prefix>/<pid>?urlappend=?q=metadata` | WF Handle metadata (JSON-LD)                  |
-| `<prefix>/<pid>?urlappend=?q=provenance`  | WF Provenance record (JSON-LD)                |
-| `<prefix>/<pid>?urlappend=?q=version=<n>` | Specific historical version  (MSEED)          |
-| `<prefix>/<pid>?urlappend=?q=document`    | Human readble documentation  (TXT)       |
-| `<prefix>/wf-search?urlappend=?q=...`               | Aggregated dataset (WF-Manifest, RO-Crate)    |
-| `<prefix>/wf-select?urlappend=?q=...`               | Deterministic dataset (WF-Manifest, RO-Crate) |
+| Resolution request | Resulting representation |
+|---|---|
+| `<prefix>/<pid>` | Latest waveform dataset (miniSEED) |
+| `<prefix>/<pid>?urlappend=?q=metadata` | WF-Handle metadata (JSON-LD) |
+| `<prefix>/<pid>?urlappend=?q=provenance` | WF-Provenance record (JSON-LD) |
+| `<prefix>/<pid>?urlappend=?q=document` | Human-readable data description (JSON) |
+| `<prefix>/<pid>?urlappend=?q=version=n` | N historical waveform version (miniSEED) |
+| `<prefix>/<pid>?urlappend=?q=version=0/start/.../end/...` | Time-window extraction from a historical version |
+| `<prefix>/wf-search?urlappend=?q=...` | Aggregated dataset (WF-Manifest, RO-Crate JSON-LD) |
+| `<prefix>/wf-select?urlappend=?q=...` | Deterministic dataset (WF-Manifest, RO-Crate JSON-LD) |
 
-All views are resolved from the **same identifier**, ensuring semantic coherence between data, metadata, and provenance.
+All views are resolved through the same PID-LAND infrastructure, ensuring semantic coherence between data, metadata, provenance, and derived dataset representations.
 
----
+### View Selection via `urlappend`
 
+All representations — static or query-derived — are selected using the same resolution mechanism:
 
-## View Selection via `urlappend`
-
-All representations—static or query-derived are selected using the same resolution mechanism:
-
-```
-<prefix>/<pid>?urlappend=<view>
+```text
+<prefix>/<pid>?urlappend=?q=<view>
 ```
 
 Supported views include:
 
-* `metadata` → WF Handle
-* `provenance` → WF Provenance
-* `data` → waveform files (default)
-* `document` → readable documentation
+- `metadata` → WF-Handle metadata;
+- `provenance` → WF-Provenance record;
+- `document` → human-readable data description;
+- `version=<n>` → a specific historical version;
+- `wf-search` → deterministic spatial and temporal dataset selection;
+- `wf-select` → deterministic seismic network and stations selection.
 
-special pid
-* `search` → WF-Manifest 
-* `select` → WF-Manifest 
+The default resolution of a waveform PID returns the latest dataset state.
 
-This uniform contract ensures that identifier semantics remain stable while representations evolve.
+A specific historical version is selected explicitly using its version number. Version numbering starts at zero: `version=0` identifies the first historical version, not the latest one.
+
+A time-window extraction can be requested by adding `start` and `end` parameters to a specific version request.
+
+This uniform contract keeps identifier semantics stable while allowing representations to evolve.
 
 ---
+
 # Seismological Use Case
-
----
 
 The seismological use case provides a practical example of how PID-LAND operates.
 
----
+## WF-Handle: What the Data Is
 
-### WF-Handle: what the data is
+**WF-Handle** is a JSON Schema designed to describe information-centric metadata for waveform digital objects.
 
-**WF Handle** is a **JSON Schema** designed to describe **Information-centric metadata**
-for waveform digital objects.
-
-
-WF Handle focuses on **what the data is**, while complementary schemas
-**WF Provenance** describe **how the data was produced**.
+WF-Handle focuses on **what the data is**, while the complementary WF-Provenance schema describes **how the data was produced**.
 
 Repository: https://github.com/INGV/wf-handle
 
-#### Example:
-```
+### Example
+
+```text
 https://hdl.handle.net/11099/be9b7af6-f71f-11ee-aae9-0242ac120004?urlappend=?q=metadata
 ```
 
 ---
 
-### WF-Provenance: how the data was generated
+## WF-Provenance: How the Data Was Generated
 
-**WF Provenance** is a **JSON Schema** designed to describe **workflow-level provenance information**
-for waveform digital objects.
+**WF-Provenance** is a JSON Schema designed to describe workflow-level provenance information for waveform digital objects.
 
-The schema is intended for **public use**, **automatic validation**, and
-**long-term traceability** of waveform digital objects.
+The schema supports public use, automatic validation, and long-term traceability of waveform digital objects.
 
 Repository: https://github.com/INGV/wf-provenance
 
+### Example
 
-#### Example:
-```
+```text
 https://hdl.handle.net/11099/be9b7af6-f71f-11ee-aae9-0242ac120004?urlappend=?q=provenance
 ```
 
 ---
 
+## Data: Binary Payload
 
-### Data: binary payload
+In the seismological domain, the data component typically consists of timestamped ground-motion samples stored in **miniSEED (mSEED)** format, a widely recognized standard within the International Federation of Digital Seismograph Networks (FDSN).
 
-In the seismological domain, the data component typically consists of timestamped 
-ground motion samples stored in **miniSEED** (mSEED) **format**, a widely recognized 
-standard within the International Federation of Digital Seismograph Networks (FDSN).
+The default resolution returns the latest waveform dataset associated with the PID.
 
+### Example
 
-#### Example:
-```
+```text
 https://hdl.handle.net/11099/be9b7af6-f71f-11ee-aae9-0242ac120004
 ```
 
 ---
 
+## Document: Human-Readable Data Description
 
-### Document: plain text data description
+PID-LAND also provides a human-readable description of the identified data object.
 
-A human-readable description of the data, particularly the miniSEED format currently used for waveform distribution.
+For the current seismological implementation, this representation describes the waveform data and its distribution characteristics.
 
+### Example
 
-#### Example:
-```
+```text
 https://hdl.handle.net/11099/be9b7af6-f71f-11ee-aae9-0242ac120004?urlappend=?q=document
 ```
 
 ---
 
-## Special PIDs: Queries as Persistent Objects
+# Special PIDs: Queries as Persistent Objects
 
 PID-LAND introduces the concept of **Special PIDs**, extending persistent identification beyond static datasets.
 
-A **Special PID** identifies a **query-defined dataset**, rather than by a pre-existing stored object.
+A Special PID identifies a **query-defined dataset**, rather than a pre-existing stored object.
 
 In this model:
 
-* the selection logic defines the object
-* the PID identifies that logic
-* resolution materializes a dataset view
+- the selection logic defines the object;
+- the PID identifies that logic;
+- resolution materializes a dataset representation.
 
 > **The query itself becomes a persistent, citable object.**
 
-Special PIDs are **not API calls**. They are persistent identifiers whose resolution produces a reproducible dataset derived from well-defined criteria.
+Special PIDs are not simply API calls. They are persistent identifiers whose resolution produces a dataset derived from well-defined selection criteria.
 
----
-
-### Conceptual Model of a Special PID
+## Conceptual Model of a Special PID
 
 A Special PID:
 
-* represents a stable conceptual dataset
-* resolves through the same PID-LAND endpoint
-* produces a materialized dataset view
-* maintains explicit links to WF Handle metadata and WF Provenance records
-* remains machine-actionable and FAIR-compliant
+- represents a stable conceptual dataset;
+- resolves through the same PID-LAND infrastructure;
+- produces a materialized dataset representation;
+- maintains explicit links to WF-Handle metadata and WF-Provenance records;
+- remains machine-actionable and suitable for FAIR data workflows.
 
-Although resolution is dynamic, the identified object is **conceptually stable**.
+Although resolution is dynamic, the identified object is conceptually stable.
 
-> Using: asof= 'date' 
-> the resolver reconstructs the state of datasets valid at a specific point in time, allowing reproducible retrieval even when underlying datasets evolve.
+### Temporal Reproducibility: `asof`
+
+The `asof` parameter allows a Special PID to reconstruct the state of datasets valid at a specific point in time.
+
+By specifying an `asof` date, the resolver evaluates the selection criteria against the historical state of the available waveform objects.
+
+This makes it possible to reproduce a dataset selection even when the underlying data holdings evolve over time.
+
+The `asof` parameter is used by WF-Search and WF-Select.
 
 ---
 
+## WF-Manifest: Materialized Dataset Views
 
-### WF-Manifest: Materialized Dataset Views
-
-When a Special PID is resolved, PID-LAND generates a **WF-Manifest**, a structured dataset representation encoded as an **RO-Crate JSON-LD**.
+When a Special PID is resolved, PID-LAND generates a **WF-Manifest**, a structured dataset representation encoded as an **RO-Crate JSON-LD** document.
 
 The WF-Manifest:
 
-* represents the output of a query-defined conceptual object
-* aggregates waveform files as `MediaObject` entities
-* links each file to its metadata and provenance
-* is fully machine-actionable and FAIR-compliant
+- represents the output of a query-defined conceptual object;
+- aggregates waveform files as `MediaObject` entities;
+- links each file to its metadata and provenance;
+- provides a machine-actionable description of the resulting dataset.
 
-WF-Manifest is **not a separate service**, but the natural consequence of resolving a Special PID.
+WF-Manifest is not a separate service, but the natural consequence of resolving a Special PID.
 
 Repository: https://github.com/INGV/wf-manifest
 
 ---
 
+# Machine-Actionable by Design
 
-## Machine-Actionable by Design
+PID-LAND provides structured representations suitable for both human and machine consumption.
 
-All resolver outputs are:
+Depending on the requested representation, resolver outputs include:
 
-* encoded in **JSON-LD**
-* validated with **JSON Schema**
-* constrained using **SHACL**
+- **WF-Handle metadata** — JSON-LD;
+- **WF-Provenance records** — JSON-LD;
+- **WF-Manifest** — RO-Crate JSON-LD;
+- **Document** — JSON;
+- **Waveform data** — miniSEED binary.
 
-This guarantees structural validity, semantic consistency, and seamless automation across workflows.
+Metadata and dataset representations are validated using JSON Schema and, where applicable, constrained using SHACL.
+
+This approach supports structural validation, semantic consistency, and automated integration into scientific workflows.
 
 ---
 
-## Examples
+# Examples
 
-### WF-Search: Spatial and Temporal Selection
+## WF-Search: Spatial and Temporal Selection
 
+WF-Search identifies waveform objects according to spatial and temporal criteria.
+
+The query can specify a geographical area through latitude, longitude, and radius, together with a time interval and an optional historical reference date.
+
+### Example
+
+```text
+https://hdl.handle.net/11099/wf-search?urlappend=?q=/lat/40.7867/lon/15.9427/rad/10/start/2024-04-09T12:00:00/end/2024-04-10T12:30:00/asof/2025-01-01
 ```
-https://hdl.handle.net/11099/wf-search?urlappend=?q=/lat/40.7867/lon/15.9427/rad/10/start/2024-04-09/end/2024-04-10
-```
 
-Resolves to an aggregated RO-Crate manifest describing all matching waveform objects.
+The resolver produces an aggregated RO-Crate manifest describing the matching waveform objects.
 
 Typical use cases include regional discovery, event-based analysis, and automated data packaging.
 
 ---
 
-### WF-Select: Deterministic Waveform Selection
+## WF-Select: Deterministic Waveform Selection
 
-```
-https://hdl.handle.net/11099/wf-select?urlappend=?q=/net/IV/sta/ACER/loc//cha/HNE/start/2024-04-08/end/2024-04-10
+WF-Select identifies waveform objects according to explicit FDSN-style selection criteria.
+
+The query supports network, station, location, channel, and time interval parameters.
+
+### Example
+
+```text
+https://hdl.handle.net/11099/wf-select?urlappend=?q=/net/IV/sta/ACER/loc/*/cha/HNE/start/2024-04-08T12:00:00/end/2024-04-10T12:30:00/asof/2025-01-01
 ```
 
-Resolves to a deterministic dataset view, suitable for reproducible scientific workflows.
+The resolver produces a deterministic dataset view, suitable for reproducible scientific workflows.
+
+### Wildcard Selection
+
+WF-Select supports controlled wildcard matching:
+
+- `?` matches exactly one character;
+- up to two `?` wildcards are allowed in station and channel patterns;
+- `*` is not allowed in network or station identifiers;
+- channel `*` matches any three-character alphanumeric channel code;
+- location `*` matches any location code, including an empty location code;
+- an empty location value explicitly selects records with no location code.
+
+These rules provide flexible selection while preserving deterministic matching semantics.
 
 ---
-### Independent FAIRness Assessment
 
-To independently assess the architectural and operational approach presented here,
-PID-LAND objects can be evaluated using the F-UJI Automated FAIR Data Assessment Tool,
-available [here](https://www.f-uji.net/?action=test).
+## Independent FAIRness Assessment
 
-Simply copy one of the example PIDs above and paste it into the **"Research Data Object (URL/PID)"** field.
+PID-LAND objects can be evaluated using the F-UJI Automated FAIR Data Assessment Tool.
 
-Rather than emphasizing the numerical FAIRness score itself,
-this assessment demonstrates that Persistent Identifiers within PID-LAND act as machine-actionable entry points to an information ecosystem whose FAIR characteristics can be objectively recognized by an independent assessment framework.
+Assessment tool: https://www.f-uji.net/?action=test
+
+Copy one of the example PIDs above and paste it into the **Research Data Object (URL/PID)** field.
+
+Rather than emphasizing the numerical FAIRness score itself, this assessment demonstrates that Persistent Identifiers within PID-LAND act as machine-actionable entry points to an information ecosystem whose FAIR characteristics can be evaluated by an independent assessment framework.
 
 ---
 
 # Technical Information
 
-PID-LAND demonstrates how Persistent Identifiers can become stable entry points to FAIR Digital Object rather than to individual resources.
+PID-LAND demonstrates how Persistent Identifiers can become stable entry points to FAIR Digital Objects rather than to individual resources.
 
-By separating FAIR Digital Objects from their possible representations, the same FAIR Digital Object can be materialized through multiple coherent views while remaining independent of storage systems, software components, transport protocols, and evolving technologies.
+By separating FAIR Digital Objects from their possible representations, the same object can be materialized through multiple coherent views while remaining independent of storage systems, software components, transport protocols, and evolving technologies.
 
 ---
 
-
 # Internal Architecture
 
-PID-LAND is powered by [**PRISM**](PRISM.md), an Information Representation Engine that separates execution mechanics from domain knowledge through the concepts of **Palette**, **Hue**, and reusable **Modules**.
+PID-LAND is powered by **[PRISM](PRISM.md)**, an Information Representation Engine that separates representation execution from domain-specific knowledge.
+
+PRISM organizes its internal architecture around four main concepts:
+
+### PRISM — Representation Engine
+
+PRISM is the central execution and dispatching component. It receives representation requests and routes them to the appropriate domain-specific environment.
+
+### Palette — Domain-Specific Representation Environment
+
+A Palette defines the domain-specific representation environment. It organizes the available Hues and reusable Modules required to implement the representations supported by a particular application domain.
+
+### Hues — Representation Workflows
+
+A Hue implements a representation workflow. It orchestrates the required operations and returns a structured result describing the representation to be delivered.
+
+Hues express **what must be done** to materialize a representation, without directly handling HTTP response delivery.
+
+### Modules — Reusable Operations
+
+Modules implement reusable domain or infrastructure operations. They provide the functional building blocks used by Hues and can be shared across different representation workflows.
+
+### HTTP Handler — Response Delivery
+
+The HTTP Handler translates the structured results returned by Hues into HTTP responses. It is responsible for the communication layer, keeping HTTP-specific concerns separate from representation workflows.
+
+The resulting architecture separates:
+
+- representation dispatching;
+- domain-specific orchestration;
+- reusable operations;
+- HTTP response delivery.
 
 The complete architectural design is described in:
 
