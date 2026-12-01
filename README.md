@@ -485,6 +485,12 @@ The complete architectural design is described in:
 - [**BICYCLE.md**](https://github.com/INGV/rum-framework/blob/main/BICYCLE.md) — Design Philosophy
 
 ---
+## Installation and Deployment
+
+
+For installation instructions, repository setup, Docker configuration and deployment procedures, see the [PID-LAND Installation and Deployment Guide](INSTALL.md).
+
+---
 
 # Final Principle
 
